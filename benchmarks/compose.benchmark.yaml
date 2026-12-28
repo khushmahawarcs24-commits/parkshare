@@ -1,0 +1,86 @@
+name: parkshare-benchmark
+
+services:
+  benchmark-postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: parkshare_benchmark
+      POSTGRES_PASSWORD: ${PS_BENCH_DB_PASSWORD:?Set PS_BENCH_DB_PASSWORD in benchmarks/.env.benchmark}
+      POSTGRES_DB: parkshare_benchmark
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - benchmark-postgres-data:/var/lib/postgresql
+      - ../backend/database.sql:/docker-entrypoint-initdb.d/01-database.sql:ro
+      - ../backend/phase1.sql:/docker-entrypoint-initdb.d/02-phase1.sql:ro
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U parkshare_benchmark -d parkshare_benchmark"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  benchmark-redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:56379:6379"
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  benchmark-api:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    image: parkshare-backend:benchmark
+    restart: unless-stopped
+    env_file:
+      - path: ../backend/.env.benchmark
+        required: false
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "5000"
+      DB_HOST: benchmark-postgres
+      DB_PORT: "5432"
+      DB_USER: parkshare_benchmark
+      DB_PASSWORD: ${PS_BENCH_DB_PASSWORD:?Set PS_BENCH_DB_PASSWORD in benchmarks/.env.benchmark}
+      DB_NAME: parkshare_benchmark
+      DB_POOL_MAX: "10"
+      DB_CONNECTION_TIMEOUT_MS: "5000"
+      DB_IDLE_TIMEOUT_MS: "30000"
+      REDIS_URL: redis://benchmark-redis:6379
+      METRICS_ENABLED: "true"
+      TRUST_PROXY_HOPS: "0"
+      API_RATE_LIMIT_MAX: ${PS_BENCH_API_RATE_LIMIT_MAX:-10000000}
+      API_RATE_LIMIT_WINDOW_MS: "900000"
+      # Syntactically valid test-mode placeholder. Benchmark scripts never call
+      # provider order/refund endpoints; only locally signed webhook payloads.
+      RAZORPAY_KEY_ID: ${PS_BENCH_RAZORPAY_KEY_ID:-rzp_test_benchmark_disabled}
+      RAZORPAY_KEY_SECRET: ${PS_BENCH_RAZORPAY_KEY_SECRET:-benchmark-only-no-network}
+      RAZORPAY_WEBHOOK_SECRET: ${PS_BENCH_WEBHOOK_SECRET:?Set a benchmark-only PS_BENCH_WEBHOOK_SECRET in benchmarks/.env.benchmark}
+    ports:
+      - "127.0.0.1:5500:5000"
+    mem_limit: 192m
+    depends_on:
+      benchmark-postgres:
+        condition: service_healthy
+      benchmark-redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+      start_period: 20s
+
+volumes:
+  benchmark-postgres-data:
+    name: parkshare-benchmark-postgres-data

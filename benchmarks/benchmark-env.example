@@ -1,0 +1,5 @@
+﻿PS_BENCH_DB_PASSWORD=replace-with-a-local-random-password
+PS_BENCH_API_RATE_LIMIT_MAX=10000000
+PS_BENCH_RAZORPAY_KEY_ID=rzp_test_benchmark_disabled
+PS_BENCH_RAZORPAY_KEY_SECRET=benchmark-only-no-network
+PS_BENCH_WEBHOOK_SECRET=replace-with-a-local-random-webhook-secret

@@ -1,0 +1,10 @@
+{
+  "search": { "method": "GET", "path": "/api/parking/search?latitude=12.9716&longitude=77.5946&radius=5&date={date}&startTime=10%3A00&endTime=11%3A00&availableOnly=false", "auth": false, "bodyKey": "parkings" },
+  "search-cold": { "method": "GET", "path": "/api/parking/search?latitude=12.9716&longitude=77.5946&radius=5&date={date}&startTime=10%3A00&endTime=11%3A00&availableOnly=false", "auth": false, "bodyKey": "parkings" },
+  "details": { "method": "GET", "path": "/api/parking/{spaceId}", "auth": false, "bodyKey": "parking" },
+  "schedule": { "method": "GET", "path": "/api/parking/{spaceId}/schedule?date={date}&startTime=10%3A00&endTime=11%3A00", "auth": false, "bodyKey": "slots" },
+  "profile": { "method": "GET", "path": "/api/users/me", "auth": "seeker", "bodyKey": "user" },
+  "booking-history": { "method": "GET", "path": "/api/bookings/my", "auth": "seeker", "bodyKey": "bookings" },
+  "owner-bookings": { "method": "GET", "path": "/api/bookings/owner", "auth": "owner", "bodyKey": "bookings" },
+  "owner-dashboard": { "method": "GET", "path": "/api/parking/owner/dashboard", "auth": "owner", "bodyKey": "dashboard" }
+}

@@ -1,0 +1,31 @@
+.booking-page { width: min(100%, 860px); margin-inline: auto; }
+.booking-page > a, .receipt-controls a { display: inline-block; margin-bottom: 14px; color: #17664d; font-weight: 650; }
+.booking-panel { background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: clamp(13px, 3vw, 26px); margin: 14px 0; }
+.booking-panel h2 { margin-top: 0; }
+.booking-form, .booking-fields { display: grid; gap: 12px; }
+.booking-form[hidden] { display: none; }
+.booking-form > button { justify-self: start; }
+.booking-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); }
+.booking-panel input, .booking-panel select, .booking-panel textarea, .booking-scanner input {
+    display: block; width: 100%; box-sizing: border-box; margin-top: 5px; padding: 8px 10px;
+    border: 1px solid #a9c1b5; border-radius: 8px; background: white; color: #17372f; font: inherit;
+}
+.booking-panel label { display: block; font-weight: 600; }
+.booking-panel dt { font-size: .86rem; color: #4e6a60; }
+.booking-panel dd { margin: 0; font-weight: 650; color: #193c30; }
+.booking-actions, .receipt-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.receipt-controls { justify-content: space-between; }
+.booking-pass-grid { display: grid; grid-template-columns: 1fr minmax(180px, 260px); gap: 16px; }
+.booking-qr { width: min(100%, 258px); display: block; }
+.booking-otp { display: inline-block; margin-left: 8px; font-family: monospace; letter-spacing: .17em; font-size: 1.45rem; color: #164f3b; }
+.booking-scanner video { display: block; width: min(100%, 440px); margin: 10px 0; border-radius: 10px; }
+.booking-scanner label { display: block; margin-top: 12px; }
+.booking-tabs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.booking-tabs button[aria-pressed=true] { background: #dcede2; font-weight: 700; }
+@media (max-width: 560px) { .booking-pass-grid { grid-template-columns: minmax(0, 1fr); } }
+@media print {
+    body { background: white; }
+    .site-header, .receipt-controls { display: none !important; }
+    .booking-receipt { padding: 0; }
+    .booking-panel { border: 0; }
+}

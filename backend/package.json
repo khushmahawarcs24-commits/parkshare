@@ -1,0 +1,38 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "db:migrate": "node migrate.js",
+    "test:metrics": "node --test test/httpMetrics.test.js test/queueMetrics.test.js test/trustProxyHops.test.js",
+    "bench:seed": "node ../benchmarks/scripts/seed.cjs",
+    "bench:explain": "node ../benchmarks/scripts/explain.cjs",
+    "bench:http": "node ../benchmarks/scripts/http-benchmark.cjs",
+    "bench:bookings": "node ../benchmarks/scripts/booking-concurrency.cjs",
+    "bench:lifecycle": "node ../benchmarks/scripts/booking-lifecycle.cjs",
+    "bench:payments": "node ../benchmarks/scripts/payment-webhook-reliability.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "bullmq": "^6.9.0",
+    "cloudinary": "^2.11.0",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.3",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^8.3.1",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.4.0",
+    "pg": "^8.23.0",
+    "rate-limit-redis": "^6.0.2",
+    "razorpay": "^2.9.8",
+    "redis": "^6.4.0",
+    "sharp": "^0.35.6"
+  }
+}

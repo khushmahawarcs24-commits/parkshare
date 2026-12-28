@@ -1,0 +1,311 @@
+x-default-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  parkshare-postgres:
+    image: postgres:18
+    restart: unless-stopped
+    logging: *default-logging
+
+    environment:
+      POSTGRES_USER: parkshare
+      POSTGRES_PASSWORD: ${PS_DB_PASSWORD:?Database password required}
+      POSTGRES_DB: parkshare_db
+
+    volumes:
+      - db_data:/var/lib/postgresql
+      - ./backend/database.sql:/docker-entrypoint-initdb.d/01-database.sql:ro
+      - ./backend/phase1.sql:/docker-entrypoint-initdb.d/02-phase1.sql:ro
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  parkshare-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+
+    image: parkshare-backend:1.0
+
+    restart: unless-stopped
+    stop_grace_period: 60s
+    logging: *default-logging
+
+    env_file:
+      - ./backend/.env
+
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PORT: "5000"
+      DB_HOST: parkshare-postgres
+      DB_PORT: "5432"
+      DB_USER: parkshare
+      DB_PASSWORD: ${PS_DB_PASSWORD:?Database password required}
+      DB_NAME: parkshare_db
+      DB_POOL_MAX: "10"
+      DB_CONNECTION_TIMEOUT_MS: "5000"
+      DB_IDLE_TIMEOUT_MS: "30000"
+      API_RATE_LIMIT_MAX: "300"
+      API_RATE_LIMIT_WINDOW_MS: "900000"
+      TRUST_PROXY_HOPS: "1"
+      REDIS_URL: redis://redis:6379
+
+    ports:
+      - "127.0.0.1:5000:5000"
+
+    depends_on:
+      parkshare-postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:5000/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  parkshare-worker:
+    image: parkshare-backend:1.0
+    restart: unless-stopped
+    stop_grace_period: 60s
+    logging: *default-logging
+    command: ["node", "src/workers/demoWorker.js"]
+
+    env_file:
+      - ./backend/.env
+
+    environment:
+      NODE_ENV: development
+      REDIS_URL: redis://redis:6379
+
+    depends_on:
+      redis:
+        condition: service_healthy
+
+    healthcheck:
+      test: ["CMD", "node", "src/workers/healthcheck.js", "demo"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  parkshare-reminder-worker:
+    image: parkshare-backend:1.0
+    restart: unless-stopped
+    stop_grace_period: 60s
+    logging: *default-logging
+    command: ["node", "src/workers/bookingReminderWorker.js"]
+
+    env_file:
+      - ./backend/.env
+
+    environment:
+      NODE_ENV: development
+      REDIS_URL: redis://redis:6379
+      DB_HOST: parkshare-postgres
+      DB_PORT: "5432"
+      DB_USER: parkshare
+      DB_PASSWORD: ${PS_DB_PASSWORD:?Database password required}
+      DB_NAME: parkshare_db
+      DB_POOL_MAX: "3"
+      DB_CONNECTION_TIMEOUT_MS: "5000"
+      DB_IDLE_TIMEOUT_MS: "30000"
+
+    depends_on:
+      parkshare-postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+    healthcheck:
+      test: ["CMD", "node", "src/workers/healthcheck.js", "reminders"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  parkshare-expiry-worker:
+    image: parkshare-backend:1.0
+    restart: unless-stopped
+    stop_grace_period: 60s
+    logging: *default-logging
+    command: ["node", "src/workers/bookingExpiryWorker.js"]
+
+    env_file:
+      - ./backend/.env
+
+    environment:
+      NODE_ENV: development
+      REDIS_URL: redis://redis:6379
+      DB_HOST: parkshare-postgres
+      DB_PORT: "5432"
+      DB_USER: parkshare
+      DB_PASSWORD: ${PS_DB_PASSWORD:?Database password required}
+      DB_NAME: parkshare_db
+      DB_POOL_MAX: "3"
+      DB_CONNECTION_TIMEOUT_MS: "5000"
+      DB_IDLE_TIMEOUT_MS: "30000"
+
+    depends_on:
+      parkshare-postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+    healthcheck:
+      test: ["CMD", "node", "src/workers/healthcheck.js", "expiry"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  parkshare-review-worker:
+    image: parkshare-backend:1.0
+    restart: unless-stopped
+    stop_grace_period: 60s
+    logging: *default-logging
+    command: ["node", "src/workers/bookingReviewWorker.js"]
+
+    env_file:
+      - ./backend/.env
+
+    environment:
+      NODE_ENV: development
+      REDIS_URL: redis://redis:6379
+      DB_HOST: parkshare-postgres
+      DB_PORT: "5432"
+      DB_USER: parkshare
+      DB_PASSWORD: ${PS_DB_PASSWORD:?Database password required}
+      DB_NAME: parkshare_db
+      DB_POOL_MAX: "3"
+      DB_CONNECTION_TIMEOUT_MS: "5000"
+      DB_IDLE_TIMEOUT_MS: "30000"
+
+    depends_on:
+      parkshare-postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+    healthcheck:
+      test: ["CMD", "node", "src/workers/healthcheck.js", "review"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  parkshare-refund-worker:
+    image: parkshare-backend:1.0
+    restart: unless-stopped
+    stop_grace_period: 60s
+    logging: *default-logging
+    command: ["node", "src/workers/refundReconcileWorker.js"]
+
+    env_file:
+      - ./backend/.env
+
+    environment:
+      NODE_ENV: development
+      REDIS_URL: redis://redis:6379
+      DB_HOST: parkshare-postgres
+      DB_PORT: "5432"
+      DB_USER: parkshare
+      DB_PASSWORD: ${PS_DB_PASSWORD:?Database password required}
+      DB_NAME: parkshare_db
+      DB_POOL_MAX: "3"
+      DB_CONNECTION_TIMEOUT_MS: "5000"
+      DB_IDLE_TIMEOUT_MS: "30000"
+
+    depends_on:
+      parkshare-postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+    healthcheck:
+      test: ["CMD", "node", "src/workers/healthcheck.js", "refund"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  parkshare-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+
+    image: parkshare-frontend:1.0
+
+    restart: unless-stopped
+    logging: *default-logging
+
+    ports:
+      - "127.0.0.1:3000:80"
+
+    depends_on:
+      parkshare-backend:
+        condition: service_healthy
+
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/index.html"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  redis:
+    image: redis:7.4-alpine
+
+    restart: unless-stopped
+    logging: *default-logging
+
+    command: ["redis-server", "--appendonly", "yes"]
+
+    volumes:
+      - redis_data:/data
+
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    logging: *default-logging
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=15d"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/parkshare-rules.yml:/etc/prometheus/parkshare-rules.yml:ro
+      - monitoring_data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+volumes:
+  db_data:
+    external: true
+    name: parkshare-postgres-data
+  redis_data:
+    external: true
+    name: parkshare-redis-data
+  monitoring_data:
+    name: parkshare-monitoring-data
